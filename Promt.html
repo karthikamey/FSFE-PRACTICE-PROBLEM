@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prompt Studio</title>
+<style>
+  :root {
+    --bg: #0b0c10;
+    --panel: rgba(255,255,255,0.03);
+    --panel-strong: rgba(255,255,255,0.05);
+    --border: rgba(255,255,255,0.08);
+    --text: #ececf1;
+    --muted: #8b8d98;
+    --accent: #7c9cff;
+    --accent2: #a78bfa;
+    --ok: #4ade80;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:
+      radial-gradient(900px 500px at 10% -10%, rgba(124,156,255,0.12), transparent 60%),
+      radial-gradient(700px 400px at 100% 0%, rgba(167,139,250,0.10), transparent 60%),
+      var(--bg);
+    padding: 56px 20px 80px;
+  }
+  main { max-width: 860px; margin: 0 auto; }
+  header { margin-bottom: 32px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+  .sub { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+
+  .grid { display: grid; gap: 16px; }
+  @media (min-width: 760px) { .grid.two { grid-template-columns: 1.2fr 1fr; } }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 16px; padding: 22px;
+    backdrop-filter: blur(12px);
+  }
+  .card h2 {
+    font-size: 12px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--muted); margin: 0 0 14px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .count { color: var(--muted); font-weight: 500; text-transform: none; letter-spacing: 0; }
+
+  label.field { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+  textarea, input[type=text] {
+    width: 100%; font: inherit; font-size: 15px; color: var(--text);
+    background: rgba(0,0,0,0.35); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px 14px; outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  textarea { min-height: 130px; resize: vertical; line-height: 1.5; }
+  textarea:focus, input[type=text]:focus {
+    border-color: rgba(124,156,255,0.6);
+    box-shadow: 0 0 0 4px rgba(124,156,255,0.15);
+  }
+
+  /* segmented model switch */
+  .seg { display: flex; gap: 6px; background: rgba(0,0,0,0.35);
+    border: 1px solid var(--border); border-radius: 12px; padding: 4px; }
+  .seg button {
+    flex: 1; background: transparent; color: var(--muted); border: 0;
+    border-radius: 9px; padding: 8px 10px; font: inherit; font-size: 13px;
+    cursor: pointer; transition: all .15s;
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--panel-strong); color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  /* dropzone */
+  .drop {
+    border: 1px dashed rgba(255,255,255,0.15); border-radius: 14px;
+    padding: 22px; text-align: center; color: var(--muted); font-size: 14px;
+    cursor: pointer; transition: all .15s;
+  }
+  .drop:hover, .drop.over {
+    border-color: rgba(124,156,255,0.6); color: var(--text);
+    background: rgba(124,156,255,0.06);
+  }
+  .drop strong { color: var(--text); font-weight: 500; }
+  .files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 13px;
+    background: var(--panel-strong); border: 1px solid var(--border);
+    border-radius: 999px; padding: 5px 6px 5px 12px;
+  }
+  .chip button {
+    background: none; border: 0; color: var(--muted); cursor: pointer;
+    width: 22px; height: 22px; border-radius: 50%; font-size: 14px; line-height: 1;
+  }
+  .chip button:hover { background: rgba(255,255,255,0.08); color: var(--text); }
+
+  .points { max-height: 260px; overflow: auto; margin-top: 12px;
+    display: flex; flex-direction: column; gap: 4px; }
+  .point {
+    display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px;
+    padding: 8px 10px; border-radius: 10px; cursor: pointer; line-height: 1.45;
+  }
+  .point:hover { background: rgba(255,255,255,0.03); }
+  .point input { margin-top: 3px; accent-color: var(--accent); }
+  .tag { font-size: 11px; color: var(--muted); white-space: nowrap; margin-top: 2px; }
+
+  .toggle { display: flex; align-items: center; gap: 10px; margin-top: 14px;
+    font-size: 14px; color: var(--muted); cursor: pointer; }
+  .toggle input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+  ul.checks { list-style: none; padding: 0; margin: 0; }
+  ul.checks li { font-size: 13.5px; padding: 6px 0; color: var(--muted);
+    display: flex; gap: 10px; align-items: center; }
+  ul.checks li::before { content: ""; width: 8px; height: 8px; border-radius: 50%;
+    background: rgba(255,255,255,0.15); flex: none; }
+  ul.checks li.ok { color: var(--text); }
+  ul.checks li.ok::before { background: var(--ok); }
+
+  .output { min-height: 240px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13.5px; }
+  .changes { margin: 12px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  .changes li { padding: 3px 0; }
+  .changes li::before { content: "+ "; color: var(--ok); }
+
+  .btn {
+    font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+    color: #0b0c10; border: 0; border-radius: 10px; padding: 9px 16px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    box-shadow: 0 6px 20px -8px rgba(124,156,255,0.6);
+    transition: transform .12s, box-shadow .12s, filter .12s;
+  }
+  .btn:hover { transform: translateY(-1px); filter: brightness(1.05);
+    box-shadow: 0 10px 26px -8px rgba(124,156,255,0.7); }
+  .btn:active { transform: translateY(0); }
+  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--border);
+    box-shadow: none; }
+  .btn.ghost:hover { background: rgba(255,255,255,0.04); }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .note { font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+  .empty { color: var(--muted); font-size: 13.5px; padding: 8px 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><span class="dot"></span><h1>Prompt Studio</h1></div>
+    <p class="sub">Write a task, attach source files, pick the points that matter, and get a structured prompt for your model.</p>
+  </header>
+
+  <div class="grid two">
+    <section class="card">
+      <h2>Task</h2>
+      <textarea id="task" placeholder="e.g. Explain the HTML and CSS syllabus topic by topic"></textarea>
+
+      <label class="field">Target model</label>
+      <div class="seg" id="models">
+        <button data-m="general" aria-pressed="false">General</button>
+        <button data-m="claude" aria-pressed="true">Claude</button>
+        <button data-m="chatgpt" aria-pressed="false">ChatGPT</button>
+        <button data-m="gemini" aria-pressed="false">Gemini</button>
+      </div>
+
+      <label class="field" for="aud">Audience or level</label>
+      <input type="text" id="aud" placeholder="e.g. first-year CSE student, no prior web experience">
+
+      <label class="field" for="fmt">Output format</label>
+      <input type="text" id="fmt" placeholder="e.g. short numbered steps, under 300 words">
+
+      <label class="toggle"><input type="checkbox" id="ex"> Include one concrete example</label>
+    </section>
+
+    <section class="card">
+      <h2>Checks</h2>
+      <ul class="checks" id="checks"></ul>
+    </section>
+  </div>
+
+  <div class="grid" style="margin-top:16px">
+    <section class="card">
+      <h2>Source files <span class="count" id="fileCount">0 attached</span></h2>
+      <div class="drop" id="drop">
+        <strong>Drop files here</strong> or click to browse<br>
+        <span>.txt, .md, .csv, .json, .html (up to 500 KB each)</span>
+      </div>
+      <input type="file" id="file" multiple accept=".txt,.md,.csv,.json,.html,.htm" hidden>
+      <div class="files" id="files"></div>
+
+      <h2 style="margin-top:20px">Extracted points <span class="count" id="pointCount"></span></h2>
+      <div class="points" id="points"></div>
+      <p class="note">Only checked points are added to the prompt. Headings and bullets are ranked first.</p>
+    </section>
+
+    <section class="card">
+      <h2>
+        Improved prompt
+        <button class="btn" id="copy">Copy prompt</button>
+      </h2>
+      <textarea id="out" class="output" readonly placeholder="Your structured prompt appears here"></textarea>
+      <ul class="changes" id="changes"></ul>
+    </section>
+  </div>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const els = {
+    task: $("task"), aud: $("aud"), fmt: $("fmt"), ex: $("ex"),
+    checks: $("checks"), out: $("out"), changes: $("changes"),
+    drop: $("drop"), file: $("file"), files: $("files"),
+    fileCount: $("fileCount"), points: $("points"), pointCount: $("pointCount"),
+    copy: $("copy"), models: $("models")
+  };
+
+  let model = "claude";
+  let attached = [];   // {name, size}
+  let points = [];     // {text, kind, source, score, on}
+  const MAX_BYTES = 500 * 1024;
+  const MAX_POINTS = 60;
+
+  // ---------- File handling ----------
+  function handleFiles(fileList) {
+    const readers = Array.from(fileList).map(f => new Promise(resolve => {
+      if (f.size > MAX_BYTES) { alert(`${f.name} is larger than 500 KB and was skipped.`); return resolve(); }
+      if (!/\.(txt|md|csv|json|html?)$/i.test(f.name)) {
+        alert(`${f.name} is not supported in this version. Use .txt, .md, .csv, .json or .html.`);
+        return resolve();
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        attached.push({ name: f.name, size: f.size });
+        extractPoints(String(reader.result), f.name);
+        resolve();
+      };
+      reader.onerror = () => resolve();
+      reader.readAsText(f);
+    }));
+    Promise.all(readers).then(renderAll);
+  }
+
+  function extractPoints(text, source) {
+    const found = [];
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    for (const line of lines) {
+      let m;
+      if ((m = line.match(/^#{1,6}\s+(.+)$/))) {
+        found.push({ text: m[1], kind: "heading", score: 3 });
+      } else if ((m = line.match(/^(?:[-*•]|\d+[.)])\s+(.+)$/))) {
+        found.push({ text: m[1], kind: "point", score: 2 });
+      } else {
+        for (const s of line.split(/(?<=[.!?])\s+/)) {
+          const t = s.trim();
+          if (t.length >= 25 && t.length <= 220 && /[a-z]/i.test(t)) {
+            found.push({ text: t, kind: "sentence", score: 1 });
+          }
+        }
+      }
+    }
+    for (const p of found) {
+      if (points.length >= MAX_POINTS) break;
+      const key = p.text.toLowerCase();
+      if (points.some(x => x.text.toLowerCase() === key)) continue;
+      points.push({ ...p, source, on: false });
+    }
+    // Select the strongest points by default, up to 8 in total
+    const ranked = [...points].sort((a, b) => b.score - a.score);
+    points.forEach(p => p.on = false);
+    ranked.slice(0, 8).forEach(r => r.on = true);
+  }
+
+  function removeFile(name) {
+    attached = attached.filter(f => f.name !== name);
+    points = points.filter(p => p.source !== name);
+    renderAll();
+  }
+
+  // ---------- Rendering ----------
+  function renderAll() {
+    renderFiles();
+    renderPoints();
+    update();
+  }
+
+  function renderFiles() {
+    els.fileCount.textContent = `${attached.length} attached`;
+    els.files.innerHTML = "";
+    attached.forEach(f => {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = f.name;
+      const x = document.createElement("button");
+      x.textContent = "×";
+      x.title = "Remove";
+      x.onclick = () => removeFile(f.name);
+      chip.appendChild(x);
+      els.files.appendChild(chip);
+    });
+  }
+
+  function renderPoints() {
+    els.points.innerHTML = "";
+    const selected = points.filter(p => p.on).length;
+    els.pointCount.textContent = points.length ? `${selected} of ${points.length} selected` : "";
+    if (!points.length) {
+      els.points.innerHTML = '<div class="empty">Attach a file to extract points.</div>';
+      return;
+    }
+    points.forEach((p, i) => {
+      const row = document.createElement("label");
+      row.className = "point";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = p.on;
+      cb.onchange = () => { points[i].on = cb.checked; renderPoints(); update(); };
+      const span = document.createElement("span");
+      span.textContent = p.text;
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = p.kind;
+      row.append(cb, span, tag);
+      els.points.appendChild(row);
+    });
+  }
+
+  // ---------- Prompt building ----------
+  function buildPrompt() {
+    const task = els.task.value.trim();
+    const aud = els.aud.value.trim();
+    const fmt = els.fmt.value.trim();
+    const wantsEx = els.ex.checked;
+    const picked = points.filter(p => p.on).map(p => p.text);
+    const changes = [];
+
+    if (!task) return { text: "", changes };
+
+    if (picked.length) changes.push(`Added ${picked.length} selected point(s) from source files as context`);
+    if (aud) changes.push(`Added audience: ${aud}`);
+    if (fmt) changes.push(`Added format: ${fmt}`);
+    if (wantsEx) changes.push("Asked for one concrete example");
+
+    const requirements = [];
+    if (aud) requirements.push(`Audience: ${aud}`);
+    if (fmt) requirements.push(`Format: ${fmt}`);
+    if (wantsEx) requirements.push("Include one concrete example.");
+
+    const bullets = arr => arr.map(x => `- ${x}`).join("\n");
+    let text;
+
+    if (model === "claude") {
+      const parts = [`<task>\n${task}\n</task>`];
+      if (picked.length) parts.push(`<context>\n${picked.join("\n")}\n</context>`);
+      if (requirements.length) parts.push(`<requirements>\n${requirements.join("\n")}\n</requirements>`);
+      text = parts.join("\n\n");
+      changes.push("Wrapped sections in matching XML tags for Claude");
+    } else if (model === "chatgpt") {
+      const parts = [`## Task\n${task}`];
+      if (picked.length) parts.push(`## Context\n${bullets(picked)}`);
+      if (requirements.length) parts.push(`## Requirements\n${bullets(requirements)}`);
+      text = parts.join("\n\n");
+      changes.push("Used markdown headings for ChatGPT");
+    } else if (model === "gemini") {
+      const parts = [task];
+      if (picked.length) parts.push(`Context:\n${bullets(picked)}`);
+      if (requirements.length) parts.push(`Requirements:\n${bullets(requirements)}`);
+      text = parts.join("\n\n");
+      changes.push("Put requirements last for Gemini");
+    } else {
+      const parts = [task];
+      if (picked.length) parts.push(`Context:\n${bullets(picked)}`);
+      if (requirements.length) parts.push(`Requirements:\n${bullets(requirements)}`);
+      text = parts.join("\n\n");
+    }
+    return { text, changes };
+  }
+
+  // ---------- Checks ----------
+  function runChecks() {
+    const task = els.task.value.trim();
+    const checks = [
+      ["Task starts with an action verb",
+        /^(explain|write|build|compare|summarize|list|create|show|help|design|fix|review|plan|teach|outline)/i.test(task)],
+      ["Task has enough detail", task.length >= 20],
+      ["Audience or level is set", els.aud.value.trim().length > 0],
+      ["Output format is set", els.fmt.value.trim().length > 0],
+      ["Example requested", els.ex.checked],
+      ["Source points selected", points.some(p => p.on)]
+    ];
+    els.checks.innerHTML = "";
+    checks.forEach(([label, ok]) => {
+      const li = document.createElement("li");
+      li.textContent = label;
+      if (ok) li.classList.add("ok");
+      els.checks.appendChild(li);
+    });
+  }
+
+  // ---------- Update ----------
+  function update() {
+    runChecks();
+    const { text, changes } = buildPrompt();
+    els.out.value = text;
+    els.changes.innerHTML = "";
+    changes.forEach(c => {
+      const li = document.createElement("li");
+      li.textContent = c;
+      els.changes.appendChild(li);
+    });
+  }
+
+  // ---------- Events ----------
+  els.task.addEventListener("input", update);
+  els.aud.addEventListener("input", update);
+  els.fmt.addEventListener("input", update);
+  els.ex.addEventListener("change", update);
+
+  els.models.addEventListener("click", e => {
+    const btn = e.target.closest("button[data-m]");
+    if (!btn) return;
+    model = btn.dataset.m;
+    els.models.querySelectorAll("button").forEach(b =>
+      b.setAttribute("aria-pressed", String(b === btn)));
+    update();
+  });
+
+  els.drop.addEventListener("click", () => els.file.click());
+  els.file.addEventListener("change", e => { handleFiles(e.target.files); e.target.value = ""; });
+  ["dragenter", "dragover"].forEach(ev => els.drop.addEventListener(ev, e => {
+    e.preventDefault(); els.drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(ev => els.drop.addEventListener(ev, e => {
+    e.preventDefault(); els.drop.classList.remove("over"); }));
+  els.drop.addEventListener("drop", e => handleFiles(e.dataTransfer.files));
+
+  els.copy.addEventListener("click", async () => {
+    if (!els.out.value) return;
+    try {
+      await navigator.clipboard.writeText(els.out.value);
+      els.copy.textContent = "Copied";
+      setTimeout(() => els.copy.textContent = "Copy prompt", 1400);
+    } catch {
+      els.out.select();
+    }
+  });
+
+  renderPoints();
+  update();
+</script>
+</body>
+</html>
